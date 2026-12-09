@@ -58,9 +58,12 @@
 	"files": [
 		"lib/**/*"
 	],
+	"engines": {
+		"node": ">=20.19.0"
+	},
 	"dependencies": {
 		"@noble/curves": "1.8.1",
-		"@noble/hashes": "^1.7.1",
+		"@noble/hashes": "^2.4.0",
 		"viem": "^2.23.2"
 	},
 	"moduleResolution": "nodeNext"

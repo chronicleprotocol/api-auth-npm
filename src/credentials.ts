@@ -1,4 +1,5 @@
-import { scryptAsync } from "@noble/hashes/scrypt";
+import { scryptAsync } from "@noble/hashes/scrypt.js";
+import { utf8ToBytes } from "@noble/hashes/utils.js";
 import { bytesToHex, concatHex, keccak256, toHex, type Hex } from "viem";
 
 /**
@@ -75,12 +76,17 @@ export async function deriveKeyFromCredentialsV2(
 	password: string,
 ): Promise<Hex> {
 	const { N, r, p, dkLen } = CREDENTIALS_V2_SCRYPT_PARAMS;
-	const key = await scryptAsync(password, credentialsV2Salt(username), {
-		N,
-		r,
-		p,
-		dkLen,
-	});
+	// noble-hashes 2.x takes bytes only; the password and salt are UTF-8.
+	const key = await scryptAsync(
+		utf8ToBytes(password),
+		utf8ToBytes(credentialsV2Salt(username)),
+		{
+			N,
+			r,
+			p,
+			dkLen,
+		},
+	);
 
 	return bytesToHex(key);
 }
