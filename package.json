@@ -1,6 +1,6 @@
 {
 	"name": "@chronicleprotocol/api-auth",
-	"version": "0.3.6",
+	"version": "0.3.7",
 	"description": "The API authenticaion library for Chronicle Protocol",
 	"type": "module",
 	"main": "lib/index.js",
@@ -59,7 +59,7 @@
 		"lib/**/*"
 	],
 	"dependencies": {
-		"@ethereumjs/util": "^9.1.0",
+		"@noble/curves": "1.8.1",
 		"viem": "^2.23.2"
 	},
 	"moduleResolution": "nodeNext"
