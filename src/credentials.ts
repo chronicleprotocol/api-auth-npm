@@ -69,6 +69,11 @@ export function credentialsV2Salt(username: string): string {
  * The password is used as given (UTF-8, not trimmed, not normalised), the same
  * as in v1.
  *
+ * Each call holds 128 MiB until it finishes. A server that derives from
+ * untrusted requests must rate-limit before deriving and cap how many
+ * derivations run at once (a semaphore or queue), or concurrent requests can
+ * exhaust its memory.
+ *
  * Any change here changes the signer address of every v2 account.
  */
 export async function deriveKeyFromCredentialsV2(
@@ -102,7 +107,7 @@ export type CredentialsVersion =
 
 export const AuthTokenErrorCode = {
 	MISSING_FIELDS: "MISSING_FIELDS",
-	INVALID_KDF: "INVALID_KDF",
+	INVALID_CREDENTIALS_VERSION: "INVALID_CREDENTIALS_VERSION",
 	INVALID_DURATION: "INVALID_DURATION",
 	DURATION_EXCEEDS_MAX: "DURATION_EXCEEDS_MAX",
 	TOKEN_FAILED: "TOKEN_FAILED",

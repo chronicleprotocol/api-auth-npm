@@ -13,11 +13,11 @@ export declare function signAuthToken({ privateKey, duration, kdf, }: {
     token: string;
     message: AuthTokenMessage;
 }>;
-export declare function signAuthTokenFromCredentials({ username, password, duration, version, }: {
+export declare function signAuthTokenFromCredentials({ username, password, duration, credentialsVersion, }: {
     username: string;
     password: string;
     duration?: number;
-    version?: CredentialsVersion;
+    credentialsVersion?: CredentialsVersion;
 }): Promise<{
     token: string;
     message: AuthTokenMessage;

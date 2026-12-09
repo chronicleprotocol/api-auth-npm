@@ -10,7 +10,8 @@ export interface AuthTokenMessage {
 	signer: Address;
 	nonce: number;
 	/**
-	 * How the signing key was made. Present in format 2 tokens; absent in
+	 * How the signing key was made, as declared by the signer (informational,
+	 * see AuthTokenKdf). Present in format 2 tokens; absent in
 	 * format 1 tokens and when a format 2 token carries an unknown code (which
 	 * `verifyAuthToken` reports as MALFORMED_TOKEN).
 	 */

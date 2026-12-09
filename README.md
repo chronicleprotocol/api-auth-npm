@@ -35,13 +35,14 @@ import { signAuthTokenFromCredentials } from "@chronicleprotocol/api-auth";
 const { token, message } = await signAuthTokenFromCredentials({
 	username: "myusername",
 	password: "mypassword123",
-	version: "v2", // "v1" (default in 0.x) or "v2"; see below
+	credentialsVersion: "v1", // "v1" (default in 0.x) or "v2"; see below
 	// duration: 1800, // optional, in seconds
 });
 
 // Validation failures throw an `AuthTokenError` with a machine-readable
-// `code` (see `AuthTokenErrorCode`): MISSING_FIELDS, INVALID_KDF,
-// INVALID_DURATION, DURATION_EXCEEDS_MAX, or TOKEN_FAILED.
+// `code` (see `AuthTokenErrorCode`): MISSING_FIELDS,
+// INVALID_CREDENTIALS_VERSION, INVALID_DURATION, DURATION_EXCEEDS_MAX, or
+// TOKEN_FAILED.
 ```
 
 ### Credential versions
@@ -51,10 +52,15 @@ const { token, message } = await signAuthTokenFromCredentials({
 | `v1` | keccak256 over the username and password | Deprecated: no work factor, so a signer address allows fast offline password guessing |
 | `v2` | scrypt (N=2^17, r=8, p=1, 32 bytes) over the password, salted with the normalized username | Use this. One derivation takes about 0.3 s and 128 MiB |
 
-An account is on the version its current password was set with. To move an
-account from `v1` to `v2`:
+An account is on the version its current password was set with. Keep using
+`v1` (the default) until Chronicle announces that password changes at
+https://chroniclelabs.org/dashboard/access create `v2` accounts. Until then, a
+changed password is still a `v1` password, and `v2` tokens for it are refused.
 
-1. Upgrade to `@chronicleprotocol/api-auth` 0.4.0 or later, and pass `version: "v2"`.
+After that announcement, to move an account from `v1` to `v2`:
+
+1. Upgrade to `@chronicleprotocol/api-auth` 0.4.0 or later, and pass
+   `credentialsVersion: "v2"`.
 2. Change the password at https://chroniclelabs.org/dashboard/access. From
    that moment only `v2` tokens work for the account, so deploy step 1 at the
    same time.

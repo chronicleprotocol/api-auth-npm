@@ -16,7 +16,7 @@ export declare const CredentialsVersion: {
 export type CredentialsVersion = (typeof CredentialsVersion)[keyof typeof CredentialsVersion];
 export declare const AuthTokenErrorCode: {
     readonly MISSING_FIELDS: "MISSING_FIELDS";
-    readonly INVALID_KDF: "INVALID_KDF";
+    readonly INVALID_CREDENTIALS_VERSION: "INVALID_CREDENTIALS_VERSION";
     readonly INVALID_DURATION: "INVALID_DURATION";
     readonly DURATION_EXCEEDS_MAX: "DURATION_EXCEEDS_MAX";
     readonly TOKEN_FAILED: "TOKEN_FAILED";

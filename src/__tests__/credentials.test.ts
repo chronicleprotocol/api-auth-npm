@@ -126,6 +126,24 @@ describe("signAuthTokenFromCredentials", () => {
 		});
 	});
 
+	test("rejects a too-long duration before running the v2 derivation", async () => {
+		const started = performance.now();
+
+		await expect(
+			signAuthTokenFromCredentials({
+				username: "alice",
+				password: "password123",
+				credentialsVersion: "v2",
+				duration: 1e9,
+			}),
+		).rejects.toMatchObject({
+			name: "AuthTokenError",
+			code: AuthTokenErrorCode.DURATION_EXCEEDS_MAX,
+		});
+		// a v2 derivation takes ~300 ms; the early check returns at once
+		expect(performance.now() - started).toBeLessThan(100);
+	});
+
 	test("rejects a duration greater than max with DURATION_EXCEEDS_MAX", async () => {
 		await expect(
 			signAuthTokenFromCredentials({
@@ -276,7 +294,7 @@ describe("signAuthTokenFromCredentials versions", () => {
 			const { token, message } = await signAuthTokenFromCredentials({
 				username: "Alice",
 				password: "password123",
-				version: "v2",
+				credentialsVersion: "v2",
 			});
 
 			expect(message.kdf).toBe(AuthTokenKdf.PASSWORD_V2);
@@ -287,17 +305,17 @@ describe("signAuthTokenFromCredentials versions", () => {
 	);
 
 	test.each([["v3"], [""], [2]])(
-		"rejects version %j with INVALID_KDF",
-		async (version) => {
+		"rejects credentialsVersion %j with INVALID_CREDENTIALS_VERSION",
+		async (credentialsVersion) => {
 			await expect(
 				signAuthTokenFromCredentials({
 					username: "alice",
 					password: "password123",
-					version,
+					credentialsVersion,
 				} as Credentials),
 			).rejects.toMatchObject({
 				name: "AuthTokenError",
-				code: AuthTokenErrorCode.INVALID_KDF,
+				code: AuthTokenErrorCode.INVALID_CREDENTIALS_VERSION,
 			});
 		},
 	);

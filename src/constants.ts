@@ -1,6 +1,11 @@
 /**
- * How the key that signed a token was made. Format 2 tokens carry this as a
- * signed byte, so the server can record which scheme each account uses.
+ * How the key that signed a token was made, as declared by the signer. Format
+ * 2 tokens carry this as a signed byte, so a server can record which scheme
+ * each account reports using.
+ *
+ * It is informational, not proof: whoever holds a key can sign any value. Do
+ * not use it alone to grant or deny access (for example, to enforce a v1
+ * cutover); enforce that through the account's stored address.
  */
 export const AuthTokenKdf = {
 	/** keccak over (username, password): `deriveKeyFromCredentials` */

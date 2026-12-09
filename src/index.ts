@@ -103,8 +103,9 @@ export async function signAuthToken({
  * credentials, so the same (username, password, version) always maps to the
  * same signer address.
  *
- * `version` picks the derivation: `v1` (`deriveKeyFromCredentials`, the
- * default in 0.x) or `v2` (`deriveKeyFromCredentialsV2`, scrypt). An account
+ * `credentialsVersion` picks the derivation: `v1` (`deriveKeyFromCredentials`,
+ * the default in 0.x) or `v2` (`deriveKeyFromCredentialsV2`, scrypt). It is not
+ * the token format (`message.version`). An account
  * is on exactly one version: the one its current password was set with. The
  * token declares the version in its `kdf` field.
  *
@@ -117,12 +118,12 @@ export async function signAuthTokenFromCredentials({
 	username,
 	password,
 	duration,
-	version = CredentialsVersion.V1,
+	credentialsVersion = CredentialsVersion.V1,
 }: {
 	username: string;
 	password: string;
 	duration?: number;
-	version?: CredentialsVersion;
+	credentialsVersion?: CredentialsVersion;
 }): Promise<{ token: string; message: AuthTokenMessage }> {
 	if (
 		typeof username !== "string" ||
@@ -136,10 +137,13 @@ export async function signAuthTokenFromCredentials({
 		);
 	}
 
-	if (version !== CredentialsVersion.V1 && version !== CredentialsVersion.V2) {
+	if (
+		credentialsVersion !== CredentialsVersion.V1 &&
+		credentialsVersion !== CredentialsVersion.V2
+	) {
 		throw new AuthTokenError(
-			AuthTokenErrorCode.INVALID_KDF,
-			'Credentials version, if provided, must be "v1" or "v2"',
+			AuthTokenErrorCode.INVALID_CREDENTIALS_VERSION,
+			'credentialsVersion, if provided, must be "v1" or "v2"',
 		);
 	}
 
@@ -158,21 +162,31 @@ export async function signAuthTokenFromCredentials({
 				"Duration, if provided, must be a positive integer number of seconds",
 			);
 		}
+		// Checked here, not only in signAuthToken, so a bad request fails before
+		// the v2 derivation spends 128 MiB and ~0.3 s on it.
+		if (duration > AUTH_TOKEN_SPEC.maxAge) {
+			throw new AuthTokenError(
+				AuthTokenErrorCode.DURATION_EXCEEDS_MAX,
+				`Duration exceeds max of ${AUTH_TOKEN_SPEC.maxAge} seconds`,
+			);
+		}
 		validatedDuration = duration;
 	}
 
-	const [privateKey, kdf] =
-		version === CredentialsVersion.V2
-			? [
-					await deriveKeyFromCredentialsV2(username, password),
-					AuthTokenKdf.PASSWORD_V2,
-				]
-			: [
-					deriveKeyFromCredentials(username, password),
-					AuthTokenKdf.PASSWORD_V1,
-				];
-
 	try {
+		// Inside the try, so a derivation failure (e.g. the 128 MiB scrypt
+		// allocation failing) also surfaces as an AuthTokenError.
+		const [privateKey, kdf] =
+			credentialsVersion === CredentialsVersion.V2
+				? [
+						await deriveKeyFromCredentialsV2(username, password),
+						AuthTokenKdf.PASSWORD_V2,
+					]
+				: [
+						deriveKeyFromCredentials(username, password),
+						AuthTokenKdf.PASSWORD_V1,
+					];
+
 		return await signAuthToken({
 			privateKey,
 			duration: validatedDuration,
