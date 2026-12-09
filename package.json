@@ -1,6 +1,6 @@
 {
 	"name": "@chronicleprotocol/api-auth",
-	"version": "0.3.7",
+	"version": "0.4.0",
 	"description": "The API authenticaion library for Chronicle Protocol",
 	"type": "module",
 	"main": "lib/index.js",
@@ -60,6 +60,7 @@
 	],
 	"dependencies": {
 		"@noble/curves": "1.8.1",
+		"@noble/hashes": "^1.7.1",
 		"viem": "^2.23.2"
 	},
 	"moduleResolution": "nodeNext"

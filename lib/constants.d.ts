@@ -1,4 +1,11 @@
-export declare const AUTH_TOKEN_VERSION = 1;
+export declare const AuthTokenKdf: {
+    readonly PASSWORD_V1: "password-v1";
+    readonly PASSWORD_V2: "password-v2";
+    readonly PRIVATE_KEY: "privateKey";
+};
+export type AuthTokenKdf = (typeof AuthTokenKdf)[keyof typeof AuthTokenKdf];
+export declare const AUTH_TOKEN_KDF_CODES: Readonly<Record<AuthTokenKdf, number>>;
+export declare const AUTH_TOKEN_SIGNATURE_HEX_LENGTH = 130;
 export declare const AUTH_TOKEN_VERSIONS: Readonly<{
     readonly 1: {
         readonly description: "Chronicle API token";
@@ -11,12 +18,30 @@ export declare const AUTH_TOKEN_VERSIONS: Readonly<{
             readonly signer: 20;
             readonly nonce: 3;
         };
+        readonly tokenLength: 258;
+    };
+    readonly 2: {
+        readonly description: "Chronicle API token";
+        readonly maxAge: number;
+        readonly fieldSizes: {
+            readonly kdf: 1;
+            readonly description: 32;
+            readonly version: 1;
+            readonly validFrom: 4;
+            readonly validTo: 4;
+            readonly signer: 20;
+            readonly nonce: 3;
+        };
+        readonly tokenLength: 260;
     };
 }>;
+export type AuthTokenVersion = keyof typeof AUTH_TOKEN_VERSIONS;
+export declare const AUTH_TOKEN_VERSION = 2;
 export declare const AUTH_TOKEN_SPEC: {
     readonly description: "Chronicle API token";
     readonly maxAge: number;
     readonly fieldSizes: {
+        readonly kdf: 1;
         readonly description: 32;
         readonly version: 1;
         readonly validFrom: 4;
@@ -24,6 +49,7 @@ export declare const AUTH_TOKEN_SPEC: {
         readonly signer: 20;
         readonly nonce: 3;
     };
+    readonly tokenLength: 260;
 };
 export declare enum AuthTokenCode {
     VALID = "VALID",
