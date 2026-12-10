@@ -263,7 +263,7 @@ export function verifyAuthToken(authToken: string): {
 /**
  * Decode a token without checking it. A format 1 token is 258 hex characters
  * and has no `kdf`; a format 2 token is 260 and has one. Throws on any other
- * length.
+ * length or on a non-hex character.
  */
 export function parseAuthToken(authToken: string): AuthTokenMessage {
 	const format =
@@ -271,7 +271,7 @@ export function parseAuthToken(authToken: string): AuthTokenMessage {
 			? authTokenFormatForLength(authToken.length)
 			: undefined;
 
-	if (!authToken || !format) {
+	if (!authToken || !format || !/^[0-9a-f]+$/i.test(authToken)) {
 		const lengths = Object.values(AUTH_TOKEN_VERSIONS)
 			.map(({ tokenLength }) => tokenLength)
 			.join(" or ");

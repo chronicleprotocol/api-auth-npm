@@ -279,4 +279,21 @@ describe("token format 2 (kdf)", () => {
 			"must be 258 or 260 character",
 		);
 	});
+
+	test("a 0x-prefixed format 1 token is rejected, not read as format 2", async () => {
+		const token = await signRaw(
+			authTokenMessageToBytes(freshMessage({ version: 1, kdf: undefined }), 1),
+		);
+
+		expect(() => parseAuthToken("0x" + token)).toThrow("without 0x prefix");
+		expect(() => verifyAuthToken("0x" + token)).toThrow("without 0x prefix");
+	});
+
+	test("parseAuthToken rejects a non-hex character", async () => {
+		const { token } = await signAuthToken({ privateKey: PRIVATE_KEY });
+
+		expect(() => parseAuthToken(token.slice(0, -1) + "g")).toThrow(
+			"must be 258 or 260 character hex string",
+		);
+	});
 });
