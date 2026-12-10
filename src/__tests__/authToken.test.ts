@@ -1,11 +1,45 @@
-import { Hex } from "viem";
+import { bytesToHex, Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, test } from "vitest";
 import {
 	AuthTokenCode,
+	AuthTokenKdf,
+	type AuthTokenMessage,
 	parseAuthToken,
 	signAuthToken,
 	verifyAuthToken,
 } from "../index";
+import { authTokenMessageToBytes } from "../utils";
+
+const PRIVATE_KEY =
+	"0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" as const;
+const SIGNER = "0xFCAd0B19bB29D4674531d6f115237E16AfCE377c" as const;
+
+/** Sign raw message bytes the way signAuthToken does, so a test can build any layout. */
+async function signRaw(raw: Uint8Array): Promise<string> {
+	const signature = await privateKeyToAccount(PRIVATE_KEY).signMessage({
+		message: { raw },
+	});
+
+	return signature.replace(/^0x/, "") + bytesToHex(raw).replace(/^0x/, "");
+}
+
+function freshMessage(
+	overrides: Partial<AuthTokenMessage> = {},
+): AuthTokenMessage {
+	const validFrom = Math.floor(Date.now() / 1000);
+
+	return {
+		description: "Chronicle API token",
+		version: 2,
+		validFrom,
+		validTo: validFrom + 60,
+		signer: SIGNER,
+		nonce: 1234,
+		kdf: AuthTokenKdf.PRIVATE_KEY,
+		...overrides,
+	};
+}
 
 describe("authentication tokens", () => {
 	test("signAuthToken accepts a 32-byte 0x-prefixed hex string as a private key", async () => {
@@ -15,7 +49,8 @@ describe("authentication tokens", () => {
 		});
 
 		expect(message).toHaveProperty("description", "Chronicle API token");
-		expect(message).toHaveProperty("version", 1);
+		expect(message).toHaveProperty("version", 2);
+		expect(message).toHaveProperty("kdf", AuthTokenKdf.PRIVATE_KEY);
 		expect(message).toHaveProperty("validFrom");
 		expect(message).toHaveProperty("validTo");
 		expect(message).toHaveProperty(
@@ -33,7 +68,7 @@ describe("authentication tokens", () => {
 		expect(message.nonce).toBeGreaterThanOrEqual(0);
 		expect(message.nonce).toBeLessThanOrEqual(0xffffff);
 		expect(token).toBeTypeOf("string");
-		expect(token).toHaveLength(258);
+		expect(token).toHaveLength(260);
 	});
 
 	test("signAuthToken fails when given a duration greater than max", async () => {
@@ -154,5 +189,111 @@ describe("authentication tokens", () => {
 		expect(isValid).toBe(true);
 		expect(code).toBe(AuthTokenCode.VALID);
 		expect(parsedToken).toEqual(message);
+	});
+});
+
+describe("token format 2 (kdf)", () => {
+	test.each(Object.values(AuthTokenKdf))(
+		"signAuthToken signs kdf %s into the token",
+		async (kdf) => {
+			const { token, message } = await signAuthToken({
+				privateKey: PRIVATE_KEY,
+				kdf,
+			});
+
+			expect(message.kdf).toBe(kdf);
+			expect(verifyAuthToken(token)).toEqual({
+				isValid: true,
+				code: AuthTokenCode.VALID,
+			});
+			expect(parseAuthToken(token)).toEqual(message);
+		},
+	);
+
+	test("signAuthToken rejects an unknown kdf", async () => {
+		await expect(
+			signAuthToken({
+				privateKey: PRIVATE_KEY,
+				kdf: "toString" as AuthTokenKdf,
+			}),
+		).rejects.toThrow("Invalid kdf");
+	});
+
+	test("a changed kdf byte breaks the signature", async () => {
+		const { token } = await signAuthToken({
+			privateKey: PRIVATE_KEY,
+			kdf: AuthTokenKdf.PRIVATE_KEY,
+		});
+		// last byte is the kdf: 03 (privateKey) -> 01 (password-v1)
+		const tampered = token.slice(0, -2) + "01";
+
+		expect(parseAuthToken(tampered).kdf).toBe(AuthTokenKdf.PASSWORD_V1);
+		expect(verifyAuthToken(tampered).code).toBe(
+			AuthTokenCode.INVALID_SIGNATURE,
+		);
+	});
+
+	test("a freshly signed format 1 token still verifies, without a kdf", async () => {
+		const message = freshMessage({ version: 1, kdf: undefined });
+		const token = await signRaw(authTokenMessageToBytes(message, 1));
+
+		expect(token).toHaveLength(258);
+		expect(verifyAuthToken(token)).toEqual({
+			isValid: true,
+			code: AuthTokenCode.VALID,
+		});
+		expect(parseAuthToken(token)).toEqual(message);
+		expect(parseAuthToken(token)).not.toHaveProperty("kdf");
+	});
+
+	test("a format 2 layout with version byte 1 is INVALID_VERSION", async () => {
+		const token = await signRaw(
+			authTokenMessageToBytes(freshMessage({ version: 1 }), 2),
+		);
+
+		expect(verifyAuthToken(token).code).toBe(AuthTokenCode.INVALID_VERSION);
+	});
+
+	test("a format 1 layout with version byte 2 is INVALID_VERSION", async () => {
+		const token = await signRaw(
+			authTokenMessageToBytes(freshMessage({ version: 2, kdf: undefined }), 1),
+		);
+
+		expect(verifyAuthToken(token).code).toBe(AuthTokenCode.INVALID_VERSION);
+	});
+
+	test("an unknown kdf code is MALFORMED_TOKEN and parses without a kdf", async () => {
+		const format1 = authTokenMessageToBytes(
+			freshMessage({ kdf: undefined }),
+			1,
+		);
+		const token = await signRaw(Uint8Array.from([...format1, 9]));
+
+		expect(token).toHaveLength(260);
+		expect(parseAuthToken(token)).not.toHaveProperty("kdf");
+		expect(verifyAuthToken(token).code).toBe(AuthTokenCode.MALFORMED_TOKEN);
+	});
+
+	test("parseAuthToken rejects a length between the two formats", () => {
+		expect(() => parseAuthToken("0".repeat(259))).toThrow(
+			"must be 258 or 260 character",
+		);
+	});
+
+	test("a 0x-prefixed format 1 token is rejected, not read as format 2", async () => {
+		const token = await signRaw(
+			authTokenMessageToBytes(freshMessage({ version: 1, kdf: undefined }), 1),
+		);
+
+		expect(() => parseAuthToken("0x" + token)).toThrow("without 0x prefix");
+		expect(() => verifyAuthToken("0x" + token)).toThrow("without 0x prefix");
+	});
+
+	test("parseAuthToken rejects a non-hex character", async () => {
+		const { token } = await signAuthToken({ privateKey: PRIVATE_KEY });
+
+		expect(() => parseAuthToken(token.slice(0, -1) + "g")).toThrow(
+			"must be 258 or 260 character hex string",
+		);
 	});
 });

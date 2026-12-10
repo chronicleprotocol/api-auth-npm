@@ -1,4 +1,5 @@
 import { Address } from "viem";
+import type { AuthTokenKdf } from "./constants.js";
 export interface AuthTokenMessage {
     description: string;
     version: number;
@@ -6,4 +7,5 @@ export interface AuthTokenMessage {
     validTo: number;
     signer: Address;
     nonce: number;
+    kdf?: AuthTokenKdf;
 }
