@@ -11,6 +11,9 @@ import { AUTH_TOKEN_VERSIONS, type AuthTokenVersion } from "./constants.js";
 import { kdfCode, kdfFromCode } from "./registry.js";
 import { AuthTokenMessage } from "./types.js";
 
+// Exported here before 0.5.0; kept so `lib/utils.js` imports still work.
+export { kdfFromCode };
+
 export function ensure0xPrefix(str: Hex | string): Hex {
 	return str.startsWith("0x") ? (str as Hex) : (("0x" + str) as Hex);
 }

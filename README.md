@@ -95,7 +95,9 @@ derived from a username and password, pass `kdf` yourself.
 
 api-auth 0.4.0 wrote `3` for `privateKey`. 0.5.0 writes `0` and still reads `3`
 as `privateKey`, so tokens from 0.4.0 keep working; that alias is removed
-before any version uses byte 3. `verifyAuthToken` and `parseAuthToken` accept
+before any version uses byte 3. The reverse does not hold: a 0.4.0 verifier
+refuses byte `0` as `MALFORMED_TOKEN`. **Upgrade every verifier to 0.5.0
+before any client signs with 0.5.0.** `verifyAuthToken` and `parseAuthToken` accept
 format 1 (258 characters, no `kdf`) and format 2. The nonce is 3 bytes from
 `crypto.getRandomValues`.
 

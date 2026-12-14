@@ -23,7 +23,10 @@ import {
 } from "../index";
 import { scrypt as nobleScrypt } from "../scrypt";
 import { scrypt as nativeScrypt } from "../scrypt.node";
-import { authTokenMessageToBytes } from "../utils";
+import {
+	authTokenMessageToBytes,
+	kdfFromCode as utilsKdfFromCode,
+} from "../utils";
 
 const PRIVATE_KEY =
 	"0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" as const;
@@ -110,6 +113,11 @@ describe("kdf codes", () => {
 		expect(kdfFromCode(2)).toBe(AuthTokenKdf.PASSWORD_V2);
 		expect(kdfFromCode(9)).toBeUndefined();
 		expect(credentialVersionByKdfCode(2)?.version).toBe(2);
+	});
+
+	// 0.4.0 exported kdfFromCode from lib/utils.js; deep imports must keep working.
+	test("utils still exports kdfFromCode, the registry's function", () => {
+		expect(utilsKdfFromCode).toBe(kdfFromCode);
 	});
 
 	test("signAuthToken writes byte 00 for a private key", async () => {

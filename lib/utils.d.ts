@@ -1,6 +1,8 @@
 import { type Hex } from "viem";
 import { type AuthTokenVersion } from "./constants.js";
+import { kdfFromCode } from "./registry.js";
 import { AuthTokenMessage } from "./types.js";
+export { kdfFromCode };
 export declare function ensure0xPrefix(str: Hex | string): Hex;
 export declare function strip0xPrefix(str: Hex | string): string;
 export declare function authTokenFormatForLength(length: number): AuthTokenVersion | undefined;
