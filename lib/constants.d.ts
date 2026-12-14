@@ -3,8 +3,10 @@ export declare const AuthTokenKdf: {
     readonly PASSWORD_V2: "password-v2";
     readonly PRIVATE_KEY: "privateKey";
 };
-export type AuthTokenKdf = (typeof AuthTokenKdf)[keyof typeof AuthTokenKdf];
-export declare const AUTH_TOKEN_KDF_CODES: Readonly<Record<AuthTokenKdf, number>>;
+export type PasswordKdf = `password-v${number}`;
+export type AuthTokenKdf = typeof AuthTokenKdf.PRIVATE_KEY | PasswordKdf;
+export declare const PRIVATE_KEY_KDF_CODE = 0;
+export declare const LEGACY_PRIVATE_KEY_KDF_CODE = 3;
 export declare const AUTH_TOKEN_SIGNATURE_HEX_LENGTH = 130;
 export declare const AUTH_TOKEN_VERSIONS: Readonly<{
     readonly 1: {

@@ -7,12 +7,8 @@ import {
 	stringToBytes,
 	type Hex,
 } from "viem";
-import {
-	AUTH_TOKEN_KDF_CODES,
-	AUTH_TOKEN_VERSIONS,
-	type AuthTokenKdf,
-	type AuthTokenVersion,
-} from "./constants.js";
+import { AUTH_TOKEN_VERSIONS, type AuthTokenVersion } from "./constants.js";
+import { kdfCode, kdfFromCode } from "./registry.js";
 import { AuthTokenMessage } from "./types.js";
 
 export function ensure0xPrefix(str: Hex | string): Hex {
@@ -30,16 +26,6 @@ export function authTokenFormatForLength(
 	for (const [version, spec] of Object.entries(AUTH_TOKEN_VERSIONS)) {
 		if (spec.tokenLength === length) {
 			return Number(version) as AuthTokenVersion;
-		}
-	}
-
-	return undefined;
-}
-
-export function kdfFromCode(code: number): AuthTokenKdf | undefined {
-	for (const [kdf, kdfCode] of Object.entries(AUTH_TOKEN_KDF_CODES)) {
-		if (kdfCode === code) {
-			return kdf as AuthTokenKdf;
 		}
 	}
 
@@ -66,15 +52,14 @@ export function authTokenMessageToBytes(
 	];
 
 	if (format === 2) {
-		if (
-			!message.kdf ||
-			!Object.prototype.hasOwnProperty.call(AUTH_TOKEN_KDF_CODES, message.kdf)
-		) {
+		const code = message.kdf === undefined ? undefined : kdfCode(message.kdf);
+
+		if (code === undefined) {
 			throw new Error(`Invalid kdf: ${String(message.kdf)}`);
 		}
 
 		bytes.push(
-			...numberToBytes(AUTH_TOKEN_KDF_CODES[message.kdf], {
+			...numberToBytes(code, {
 				size: AUTH_TOKEN_VERSIONS[2].fieldSizes.kdf,
 			}),
 		);

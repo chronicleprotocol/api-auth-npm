@@ -1,4 +1,4 @@
-import { scryptAsync } from "@noble/hashes/scrypt.js";
+import { scrypt } from "#scrypt";
 import { utf8ToBytes } from "@noble/hashes/utils.js";
 import { bytesToHex, concatHex, keccak256, toHex, type Hex } from "viem";
 
@@ -80,30 +80,28 @@ export async function deriveKeyFromCredentialsV2(
 	username: string,
 	password: string,
 ): Promise<Hex> {
-	const { N, r, p, dkLen } = CREDENTIALS_V2_SCRYPT_PARAMS;
-	// noble-hashes 2.x takes bytes only; the password and salt are UTF-8.
-	const key = await scryptAsync(
+	// The password and salt are UTF-8. `#scrypt` is Node's native scrypt on
+	// Node and `@noble/hashes` elsewhere; both give the same bytes.
+	const key = await scrypt(
 		utf8ToBytes(password),
 		utf8ToBytes(credentialsV2Salt(username)),
-		{
-			N,
-			r,
-			p,
-			dkLen,
-		},
+		CREDENTIALS_V2_SCRYPT_PARAMS,
 	);
 
 	return bytesToHex(key);
 }
 
-/** Which credential derivation `signAuthTokenFromCredentials` uses. */
+/**
+ * Which credential derivation `signAuthTokenFromCredentials` uses: `"v<n>"` for
+ * version n in `CREDENTIAL_VERSIONS` (registry.ts). The constants name the
+ * versions that exist today; any listed version is accepted.
+ */
 export const CredentialsVersion = {
 	V1: "v1",
 	V2: "v2",
 } as const;
 
-export type CredentialsVersion =
-	(typeof CredentialsVersion)[keyof typeof CredentialsVersion];
+export type CredentialsVersion = `v${number}`;
 
 export const AuthTokenErrorCode = {
 	MISSING_FIELDS: "MISSING_FIELDS",
