@@ -13,7 +13,7 @@ export declare const CredentialsVersion: {
     readonly V1: "v1";
     readonly V2: "v2";
 };
-export type CredentialsVersion = (typeof CredentialsVersion)[keyof typeof CredentialsVersion];
+export type CredentialsVersion = `v${number}`;
 export declare const AuthTokenErrorCode: {
     readonly MISSING_FIELDS: "MISSING_FIELDS";
     readonly INVALID_CREDENTIALS_VERSION: "INVALID_CREDENTIALS_VERSION";

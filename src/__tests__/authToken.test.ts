@@ -224,7 +224,7 @@ describe("token format 2 (kdf)", () => {
 			privateKey: PRIVATE_KEY,
 			kdf: AuthTokenKdf.PRIVATE_KEY,
 		});
-		// last byte is the kdf: 03 (privateKey) -> 01 (password-v1)
+		// last byte is the kdf: 00 (privateKey) -> 01 (password-v1)
 		const tampered = token.slice(0, -2) + "01";
 
 		expect(parseAuthToken(tampered).kdf).toBe(AuthTokenKdf.PASSWORD_V1);

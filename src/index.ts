@@ -1,7 +1,6 @@
 import { bytesToHex, getAddress, Hex, hexToBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import {
-	AUTH_TOKEN_KDF_CODES,
 	AUTH_TOKEN_SIGNATURE_HEX_LENGTH,
 	AUTH_TOKEN_SPEC,
 	AUTH_TOKEN_VERSION,
@@ -13,9 +12,14 @@ import {
 	AuthTokenError,
 	AuthTokenErrorCode,
 	CredentialsVersion,
-	deriveKeyFromCredentials,
-	deriveKeyFromCredentialsV2,
 } from "./credentials.js";
+import {
+	CredentialStatus,
+	credentialVersion,
+	isRetiredKdf,
+	kdfCode,
+	supportedCredentialVersions,
+} from "./registry.js";
 import verifyMessage from "./verifyMessage.js";
 
 import type { AuthTokenMessage } from "./types.js";
@@ -30,6 +34,7 @@ export {
 	AuthTokenCode,
 	AuthTokenKdf,
 	type AuthTokenVersion,
+	type PasswordKdf,
 } from "./constants.js";
 export {
 	AuthTokenError,
@@ -41,7 +46,43 @@ export {
 	deriveKeyFromCredentialsV2,
 	normalizeUsername,
 } from "./credentials.js";
+export {
+	CREDENTIAL_VERSIONS,
+	CredentialStatus,
+	credentialVersion,
+	credentialVersionByKdfCode,
+	currentCredentialVersion,
+	deriveKey,
+	kdfCode,
+	kdfFromCode,
+	supportedCredentialVersions,
+	type CredentialVersion,
+} from "./registry.js";
 export type { AuthTokenMessage } from "./types.js";
+
+/** A random 3-byte nonce from the platform's cryptographic random source. */
+function randomNonce(): number {
+	const [a, b, c] = globalThis.crypto.getRandomValues(new Uint8Array(3));
+
+	return (a << 16) | (b << 8) | c;
+}
+
+/** The `credentialsVersion` values signing accepts, for error messages. */
+function supportedVersionNames(): string {
+	return supportedCredentialVersions()
+		.map(({ version }) => `"v${version}"`)
+		.reverse()
+		.join(", ");
+}
+
+/** The credential version a `credentialsVersion` option names, e.g. "v2" → 2. */
+function parseCredentialsVersion(value: unknown): number | undefined {
+	if (typeof value !== "string") return undefined;
+
+	const match = /^v([1-9][0-9]*)$/.exec(value);
+
+	return match ? Number(match[1]) : undefined;
+}
 
 /**
  * Sign a format 2 auth token with `privateKey`.
@@ -60,8 +101,12 @@ export async function signAuthToken({
 	duration?: number;
 	kdf?: AuthTokenKdf;
 }): Promise<{ token: string; message: AuthTokenMessage }> {
-	if (!Object.prototype.hasOwnProperty.call(AUTH_TOKEN_KDF_CODES, kdf)) {
+	if (kdfCode(kdf) === undefined) {
 		throw new Error(`Invalid kdf: ${String(kdf)}`);
+	}
+
+	if (isRetiredKdf(kdf)) {
+		throw new Error(`Credential version ${kdf} is retired`);
 	}
 
 	if (duration > AUTH_TOKEN_SPEC.maxAge) {
@@ -73,7 +118,7 @@ export async function signAuthToken({
 	const account = privateKeyToAccount(privateKey);
 	const validFrom = Math.floor(Date.now() / 1000);
 	const validTo = validFrom + duration;
-	const nonce = parseInt((Math.random() * 1e16).toString(16).slice(0, 6), 16); // 3 byte random nonce
+	const nonce = randomNonce();
 
 	const message: AuthTokenMessage = {
 		description: AUTH_TOKEN_SPEC.description,
@@ -103,11 +148,12 @@ export async function signAuthToken({
  * credentials, so the same (username, password, version) always maps to the
  * same signer address.
  *
- * `credentialsVersion` picks the derivation: `v1` (`deriveKeyFromCredentials`,
- * the default in 0.x) or `v2` (`deriveKeyFromCredentialsV2`, scrypt). It is not
- * the token format (`message.version`). An account
- * is on exactly one version: the one its current password was set with. The
- * token declares the version in its `kdf` field.
+ * `credentialsVersion` picks the derivation: `"v<n>"` for any version in
+ * `CREDENTIAL_VERSIONS` that is not retired. The default is `v1` in 0.x: an
+ * account holds an address for each version the server has seen its password
+ * with, and a local signer must not move ahead of its account. It is not the
+ * token format (`message.version`). The token declares the version in its
+ * `kdf` field.
  *
  * The runtime guards below are retained as defense-in-depth: callers may pass
  * untrusted/untyped data (e.g. an HTTP request body) despite the static types.
@@ -137,13 +183,16 @@ export async function signAuthTokenFromCredentials({
 		);
 	}
 
-	if (
-		credentialsVersion !== CredentialsVersion.V1 &&
-		credentialsVersion !== CredentialsVersion.V2
-	) {
+	const version = credentialVersion(
+		parseCredentialsVersion(credentialsVersion) ?? 0,
+	);
+
+	if (!version || version.status === CredentialStatus.RETIRED) {
+		const supported = supportedVersionNames();
+
 		throw new AuthTokenError(
 			AuthTokenErrorCode.INVALID_CREDENTIALS_VERSION,
-			'credentialsVersion, if provided, must be "v1" or "v2"',
+			`credentialsVersion, if provided, must be one of ${supported}`,
 		);
 	}
 
@@ -176,21 +225,12 @@ export async function signAuthTokenFromCredentials({
 	try {
 		// Inside the try, so a derivation failure (e.g. the 128 MiB scrypt
 		// allocation failing) also surfaces as an AuthTokenError.
-		const [privateKey, kdf] =
-			credentialsVersion === CredentialsVersion.V2
-				? [
-						await deriveKeyFromCredentialsV2(username, password),
-						AuthTokenKdf.PASSWORD_V2,
-					]
-				: [
-						deriveKeyFromCredentials(username, password),
-						AuthTokenKdf.PASSWORD_V1,
-					];
+		const privateKey = await version.derive(username, password);
 
 		return await signAuthToken({
 			privateKey,
 			duration: validatedDuration,
-			kdf,
+			kdf: version.kdf,
 		});
 	} catch (err) {
 		const message =

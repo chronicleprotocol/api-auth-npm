@@ -1,11 +1,14 @@
 /**
  * How the key that signed a token was made, as declared by the signer. Format
- * 2 tokens carry this as a signed byte, so a server can record which scheme
- * each account reports using.
+ * 2 tokens carry this as a signed byte (see `kdfCode` in registry.ts), so a
+ * server can record which scheme each account reports using.
  *
  * It is informational, not proof: whoever holds a key can sign any value. Do
- * not use it alone to grant or deny access (for example, to enforce a v1
- * cutover); enforce that through the account's stored address.
+ * not use it alone to grant or deny access (for example, to enforce a
+ * retirement); enforce that through the account's stored address.
+ *
+ * A password version n declares `password-v<n>`. The versions themselves are in
+ * `CREDENTIAL_VERSIONS` (registry.ts).
  */
 export const AuthTokenKdf = {
 	/** keccak over (username, password): `deriveKeyFromCredentials` */
@@ -16,15 +19,20 @@ export const AuthTokenKdf = {
 	PRIVATE_KEY: "privateKey",
 } as const;
 
-export type AuthTokenKdf = (typeof AuthTokenKdf)[keyof typeof AuthTokenKdf];
+/** The `kdf` of a key derived from a password with credential version n. */
+export type PasswordKdf = `password-v${number}`;
 
-/** The byte each `AuthTokenKdf` is encoded as in a format 2 token. */
-export const AUTH_TOKEN_KDF_CODES: Readonly<Record<AuthTokenKdf, number>> =
-	Object.freeze({
-		[AuthTokenKdf.PASSWORD_V1]: 1,
-		[AuthTokenKdf.PASSWORD_V2]: 2,
-		[AuthTokenKdf.PRIVATE_KEY]: 3,
-	});
+export type AuthTokenKdf = typeof AuthTokenKdf.PRIVATE_KEY | PasswordKdf;
+
+/** The `kdf` byte of a private key. A password version n is byte n. */
+export const PRIVATE_KEY_KDF_CODE = 0;
+
+/**
+ * The byte api-auth 0.4.0 wrote for a private key. Still read as `privateKey`,
+ * so tokens from 0.4.0 signers keep working. No password version may use this
+ * byte until the alias is removed.
+ */
+export const LEGACY_PRIVATE_KEY_KDF_CODE = 3;
 
 const AUTH_TOKEN_V1_FIELD_SIZES = {
 	description: 32,
@@ -50,7 +58,7 @@ export const AUTH_TOKEN_VERSIONS = Object.freeze({
 	2: {
 		description: "Chronicle API token",
 		maxAge: 30 * 60, // 30 minutes
-		// format 1 plus a trailing `kdf` byte (see AUTH_TOKEN_KDF_CODES)
+		// format 1 plus a trailing `kdf` byte (see `kdfCode` in registry.ts)
 		fieldSizes: { ...AUTH_TOKEN_V1_FIELD_SIZES, kdf: 1 },
 		tokenLength: 260,
 	},

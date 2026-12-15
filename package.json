@@ -1,9 +1,24 @@
 {
 	"name": "@chronicleprotocol/api-auth",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"description": "The API authenticaion library for Chronicle Protocol",
 	"type": "module",
 	"main": "lib/index.js",
+	"exports": {
+		".": {
+			"types": "./lib/index.d.ts",
+			"default": "./lib/index.js"
+		},
+		"./lib/*": "./lib/*",
+		"./package.json": "./package.json"
+	},
+	"imports": {
+		"#scrypt": {
+			"types": "./lib/scrypt.d.ts",
+			"node": "./lib/scrypt.node.js",
+			"default": "./lib/scrypt.js"
+		}
+	},
 	"bin": {
 		"signAuthToken": "bin/signAuthToken.js"
 	},
